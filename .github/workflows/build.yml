@@ -1,0 +1,45 @@
+name: Build ExpLoRe Game Boy ROM
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install download tools
+        run: sudo apt-get update && sudo apt-get install -y wget tar
+
+      - name: Download GBDK-2020
+        run: |
+          wget -O gbdk-linux64.tar.gz https://github.com/gbdk-2020/gbdk-2020/releases/latest/download/gbdk-linux64.tar.gz
+          mkdir -p "$RUNNER_TEMP/gbdk"
+          tar -xzf gbdk-linux64.tar.gz -C "$RUNNER_TEMP/gbdk"
+
+      - name: Compile ExpLoRe
+        run: |
+          LCC="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc | head -n 1)"
+          if [ -z "$LCC" ]; then
+            echo "Could not find GBDK lcc compiler."
+            find "$RUNNER_TEMP/gbdk" -maxdepth 4 -type f | head -n 80
+            exit 1
+          fi
+          chmod +x "$LCC"
+          "$LCC" -o ExpLoRe.gb main.c
+          test -s ExpLoRe.gb
+
+      - name: Upload Game Boy ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExpLoRe-GameBoy-ROM
+          path: ExpLoRe.gb
+          if-no-files-found: error
